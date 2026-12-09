@@ -1,6 +1,6 @@
 {
   "name": "dotagent",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "A verified agent loop: a checkable finish, a real-artifact proof, fresh review, fan-out, and a production watch, in auto or local mode.",
   "author": {
     "name": "Raihan Putra Kirana",

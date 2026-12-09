@@ -3,6 +3,13 @@
 Versions follow [semver](https://semver.org). The version lives in `plugin/.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and `.antigravity-plugin/plugin.json`.
 Claude Code caches a plugin per version, so bump it on every change users should receive.
 
+## 0.8.1
+
+Upgrading: run `agy plugin install https://github.com/raihanpka/dotagent` in Antigravity, `/plugin update dotagent@dotagent` in Claude Code, or update the Codex marketplace.
+
+- Added `.dotagent/runs.log`: an automatic, human-readable verbose tracker log alongside `.dotagent/runs.jsonl`, recording `SESSION`, `START`, `PHASE`, `TOOL`, `GATE`, `UNIT`, `SPAWN`, `NUDGE`, `BLOCKED`, and `STOP` events (bounded to recent history).
+- Hardened Windows (without WSL) compatibility: UTF-8 stream reconfiguration in `guard.py`, Windows backslash path normalization in `is_path` and `rel_path`, `sh -c` wrapping in `.agents/hooks.json` without bare `$(...)`, and `python`/`py -3` fallback instructions when `sh` is absent.
+
 ## 0.8.0
 
 Upgrading: run `agy plugin install https://github.com/raihanpka/dotagent` in Antigravity, `/plugin update dotagent@dotagent` in Claude Code, or update the Codex marketplace.
