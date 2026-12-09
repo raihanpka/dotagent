@@ -43,6 +43,8 @@ WRITER = re.compile(
 )
 TODO = os.path.join("docs", "TODO.md")
 RUNS = os.path.join(".dotagent", "runs.jsonl")  # one JSON line per event: a subagent spawn, a gate pass, a plan phase
+TRACE_LOG = os.path.join(".dotagent", "runs.log")  # human-readable verbose tracker log showing where the agent is
+TRACE_MAX_LINES = 800
 PHASE_TTL = 3600  # a forgotten plan phase must never lock a repo for long
 # A run ends for one reason. `done` is the finish predicate; every other reason stops the loop and asks for a human or a new experiment.
 STOP_REASONS = ("done", "no-progress", "premise", "needs-human", "question", "red-base", "conflict", "denied", "budget", "error", "regression", "user", "paused")
@@ -83,8 +85,9 @@ def config_path(base=None):
 
 
 def is_path(path, rel):
-    norm = os.path.normpath(path)
-    return norm == rel or norm.endswith(os.sep + rel)
+    norm = os.path.normpath(path).replace("\\", "/")
+    rel_norm = rel.replace("\\", "/")
+    return norm == rel_norm or norm.endswith("/" + rel_norm)
 
 
 def entries():
@@ -113,6 +116,41 @@ def last(key):
     return None
 
 
+def _format_trace(event):
+    if "start" in event:
+        return "START", f'goal="{event["start"]}" head={str(event.get("head") or "-")[:7]}'
+    if "phase" in event and "progress" not in event and "decision" not in event:
+        return "PHASE", f'{event["phase"]}'
+    if "decision" in event:
+        return "DECISION", f'[{event.get("phase", "")}] {event["decision"]}: {event.get("why", "")} -> {event.get("result", "")}'.strip()
+    if "progress" in event:
+        return "UNIT", f'{event["progress"]} {event.get("kind", "")} head={str(event.get("head") or "-")[:7]} left={event.get("left", "")} same={event.get("same", 0)} phase={event.get("phase") or "none"}'
+    if "gate" in event:
+        return "GATE", f'passed head={str(event.get("gate") or "-")[:7]} duration={event.get("duration_s", 0)}s cmd="{event.get("cmd", "")}"'
+    if "agent" in event:
+        return "SPAWN", f'agent={event["agent"]} model={event.get("model") or "inherit"}'
+    if "blocked" in event:
+        return "NUDGE", f'stop-hook held turn head={str(event.get("head") or "-")[:7]} left={event.get("left", "")}'
+    if "compact" in event:
+        return "COMPACT", f'trigger={event["compact"]} left={event.get("left", "")}'
+    if "stop" in event:
+        return "STOP", f'reason={event["stop"]} left={event.get("left", "")} detail="{event.get("detail", "")}"'
+    return "EVENT", json.dumps(event)
+
+
+def trace_log(kind, detail, run=""):
+    # Appends a verbose human-readable tracker line to .dotagent/runs.log so users can inspect progress directly.
+    path = os.path.join(project_dir(), TRACE_LOG)
+    stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
+    tag = f"[run={run}] " if run else ""
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8", newline="\n") as handle:
+            handle.write(f"{stamp} {tag}{kind:<8} {detail}\n")
+    except OSError:
+        pass
+
+
 def record(**fields):
     # Appends one versioned event. A new run gets a fresh id; every later event inherits it.
     path = os.path.join(project_dir(), RUNS)
@@ -130,6 +168,8 @@ def record(**fields):
             handle.write(json.dumps(event) + "\n")
     except OSError:
         return
+    kind, detail = _format_trace(event)
+    trace_log(kind, detail, run=run)
     ensure_ignored()
 
 
@@ -574,11 +614,12 @@ def protected_write(command):
 
 
 def rel_path(path):
-    # The path relative to the project, with forward slashes.
+    # The path relative to the project, with forward slashes (handles Windows backslashes everywhere).
     try:
-        return os.path.relpath(path, project_dir()).replace(os.sep, "/") if os.path.isabs(path) else path.replace(os.sep, "/")
+        rel = os.path.relpath(path, project_dir()) if os.path.isabs(path) else path
     except ValueError:
-        return path.replace(os.sep, "/")
+        rel = path
+    return rel.replace("\\", "/").replace(os.sep, "/")
 
 
 def pr_files():
@@ -642,10 +683,19 @@ def prune_runs():
     try:
         if not kept:
             os.remove(path)
-            return
-        with open(path, "w", encoding="utf-8", newline="\n") as handle:
-            for event in kept:
-                handle.write(json.dumps(event) + "\n")
+        else:
+            with open(path, "w", encoding="utf-8", newline="\n") as handle:
+                for event in kept:
+                    handle.write(json.dumps(event) + "\n")
+    except OSError:
+        pass
+    log_path = os.path.join(project_dir(), TRACE_LOG)
+    try:
+        with open(log_path, encoding="utf-8") as handle:
+            log_lines = handle.readlines()
+        if len(log_lines) > TRACE_MAX_LINES:
+            with open(log_path, "w", encoding="utf-8", newline="\n") as handle:
+                handle.writelines(log_lines[-TRACE_MAX_LINES:])
     except OSError:
         pass
 
@@ -753,6 +803,7 @@ def cli(args):
 
 def block(reason):
     # Blocks the tool call and tells the agent what to do instead.
+    trace_log("BLOCKED", f"client={CLIENT} reason={reason}")
     if CLIENT == "antigravity":
         print(json.dumps({"decision": "deny", "reason": "dotagent: " + reason}))
         sys.exit(0)
@@ -972,15 +1023,16 @@ def on_write(tool_input):
 
 
 def main():
-    # Dispatches on the hook event and tool name. `--client codex` comes first when the Codex hook entry runs the guard.
+    # Dispatches on the hook event and tool name. `--client codex|commandcode|antigravity` comes first when used.
     global CLIENT, SESSION, PROJECT_DIR
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     args = sys.argv[1:]
     if len(args) >= 2 and args[0] == "--client" and args[1] in ("codex", "commandcode", "antigravity"):
         CLIENT, args = args[1], args[2:]
     if args:
         return cli(args)
-    # Windows defaults stdin to the ANSI code page, which would garble an emoji before the check sees it.
-    sys.stdin.reconfigure(encoding="utf-8")
     try:
         event = json.load(sys.stdin)
     except json.JSONDecodeError:
@@ -1046,6 +1098,7 @@ def main():
                 "continue, in any wording, invoke the dotagent skill with no new task and carry on."
             )
         text = "\n".join(lines)
+        trace_log("SESSION", f'client={CLIENT} workflow={opt("WORKFLOW")} phase={phase() or "none"} left={len(left)} run={found["run"]}')
         if CLIENT == "commandcode":
             # Command Code reads a JSON payload on stdout, not plain lines.
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}))
@@ -1059,23 +1112,35 @@ def main():
         tool = tool_call.get("name")
         tool_args = tool_call.get("args") or {}
         if tool == "run_command":
-            on_bash(tool_args.get("CommandLine") or "")
+            cmd = tool_args.get("CommandLine") or ""
+            trace_log("TOOL", f'run_command cmd="{cmd[:120]}"')
+            on_bash(cmd)
         elif tool == "write_file":
-            on_write({"file_path": tool_args.get("Path") or "", "content": tool_args.get("Content") or ""})
+            p = tool_args.get("Path") or ""
+            trace_log("TOOL", f"write_file path={rel_path(p)}")
+            on_write({"file_path": p, "content": tool_args.get("Content") or ""})
         elif tool == "edit_file":
+            p = tool_args.get("Path") or ""
+            trace_log("TOOL", f"edit_file path={rel_path(p)}")
             edits = tool_args.get("Edits") or []
             new_str = (tool_args.get("Replacement") or "") or "\n".join(
                 (e.get("Replacement") or "") for e in edits if isinstance(e, dict)
             )
-            on_write({"file_path": tool_args.get("Path") or "", "new_string": new_str})
+            on_write({"file_path": p, "new_string": new_str})
         elif tool == "write_to_file":
-            on_write({"file_path": tool_args.get("TargetFile") or "", "content": tool_args.get("CodeContent") or ""})
+            p = tool_args.get("TargetFile") or ""
+            trace_log("TOOL", f"write_to_file path={rel_path(p)}")
+            on_write({"file_path": p, "content": tool_args.get("CodeContent") or ""})
         elif tool == "replace_file_content":
-            on_write({"file_path": tool_args.get("TargetFile") or "", "new_string": tool_args.get("ReplacementContent") or ""})
+            p = tool_args.get("TargetFile") or ""
+            trace_log("TOOL", f"replace_file_content path={rel_path(p)}")
+            on_write({"file_path": p, "new_string": tool_args.get("ReplacementContent") or ""})
         elif tool == "multi_replace_file_content":
+            p = tool_args.get("TargetFile") or ""
+            trace_log("TOOL", f"multi_replace_file_content path={rel_path(p)}")
             chunks = tool_args.get("ReplacementChunks") or []
             new_str = "\n".join((c.get("ReplacementContent") or "") for c in chunks if isinstance(c, dict))
-            on_write({"file_path": tool_args.get("TargetFile") or "", "new_string": new_str})
+            on_write({"file_path": p, "new_string": new_str})
         elif tool in ("invoke_subagent", "swarm"):
             log_spawn(tool_args)
         return
@@ -1084,16 +1149,23 @@ def main():
     if CLIENT == "commandcode":
         # Command Code names its tools shell_command, write_file, edit_file, and read_file, and shows them as SHELL, WRITE, EDIT, READ.
         if tool == "shell_command":
-            on_bash(tool_input.get("command", ""))
+            cmd = tool_input.get("command") or ""
+            trace_log("TOOL", f'shell_command cmd="{cmd[:120]}"')
+            on_bash(cmd)
         elif tool in ("write_file", "edit_file"):
+            trace_log("TOOL", f'{tool} path={rel_path(tool_input.get("file_path") or "")}')
             on_write(tool_input)
         return
     if tool == "Bash":
-        on_bash(tool_input.get("command", ""))
+        cmd = tool_input.get("command") or ""
+        trace_log("TOOL", f'Bash cmd="{cmd[:120]}"')
+        on_bash(cmd)
     elif tool in ("Write", "Edit"):
+        trace_log("TOOL", f'{tool} path={rel_path(tool_input.get("file_path") or "")}')
         on_write(tool_input)
     elif tool == "apply_patch":
-        on_patch(tool_input.get("command", ""))
+        trace_log("TOOL", "apply_patch")
+        on_patch(tool_input.get("command") or "")
     elif tool in ("Agent", "Task", "spawn_agent"):
         log_spawn(tool_input)
 

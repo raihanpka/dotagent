@@ -3,13 +3,13 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "sh \"$(git rev-parse --show-toplevel)/.dotagent/run.sh\" --client antigravity"
+        "command": "sh -c 'if [ -f .dotagent/run.sh ]; then exec sh .dotagent/run.sh --client antigravity; else exec sh ../.dotagent/run.sh --client antigravity; fi'"
       }
     ],
     "Stop": [
       {
         "type": "command",
-        "command": "sh \"$(git rev-parse --show-toplevel)/.dotagent/run.sh\" --client antigravity"
+        "command": "sh -c 'if [ -f .dotagent/run.sh ]; then exec sh .dotagent/run.sh --client antigravity; else exec sh ../.dotagent/run.sh --client antigravity; fi'"
       }
     ],
     "PreToolUse": [
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$(git rev-parse --show-toplevel)/.dotagent/run.sh\" --client antigravity"
+            "command": "sh -c 'if [ -f .dotagent/run.sh ]; then exec sh .dotagent/run.sh --client antigravity; else exec sh ../.dotagent/run.sh --client antigravity; fi'"
           }
         ]
       }
