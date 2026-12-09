@@ -642,5 +642,44 @@ out="$(sh "$guard" explain)"
 case "$out" in *"compact"*"auto compaction"*) pass=$((pass + 1)) ;; *) fail=$((fail + 1)); echo "FAIL compaction not in explain: $out" ;; esac
 rm -f "$tmp/proj/.dotagent/runs.jsonl"
 
+# antigravity client: camelCase input, workspacePaths precedence, tool args (including null), subagent receipt, Stop lifecycle
+cfg '{"protected":"db/**"}'
+out="$(printf '{"hookEventName":"SessionStart","workspacePaths":["%s"],"cwd":"/tmp/wrong","conversationId":"agy-1"}' "$tmp/proj" | sh "$guard" --client antigravity)"
+case "$out" in *'"injectSteps"'*'"systemMessage"'*'[dotagent]'*'run_sh='*) pass=$((pass + 1)) ;; *) fail=$((fail + 1)); echo "FAIL antigravity SessionStart: $out" ;; esac
+out="$(printf '{"hookEventName":"PreToolUse","workspacePaths":["%s"],"toolCall":{"id":"1","name":"run_command","args":{"CommandLine":"git commit -m wip"}}}' "$tmp/proj" | sh "$guard" --client antigravity)"
+case "$out" in *'"decision": "deny"'*|*'"decision":"deny"'*) pass=$((pass + 1)) ;; *) fail=$((fail + 1)); echo "FAIL antigravity PreToolUse deny: $out" ;; esac
+out="$(printf '{"hookEventName":"PreToolUse","workspacePaths":["%s"],"toolCall":{"id":"2","name":"write_file","args":{"Path":"db/x.sql","Content":null}}}' "$tmp/proj" | sh "$guard" --client antigravity)"
+case "$out" in *'"decision": "deny"'*|*'"decision":"deny"'*) pass=$((pass + 1)) ;; *) fail=$((fail + 1)); echo "FAIL antigravity write_file protected: $out" ;; esac
+out="$(printf '{"hookEventName":"PreToolUse","workspacePaths":["%s"],"toolCall":{"id":"3","name":"edit_file","args":{"Path":"src/a.py","Replacement":null,"Edits":[{"Target":"x","Replacement":"a \xe2\x80\x94 b"}]}}}' "$tmp/proj" | sh "$guard" --client antigravity)"
+case "$out" in *'"decision": "deny"'*|*'"decision":"deny"'*) pass=$((pass + 1)) ;; *) fail=$((fail + 1)); echo "FAIL antigravity edit_file em-dash: $out" ;; esac
+out="$(printf '{"hookEventName":"PreToolUse","workspacePaths":["%s"],"toolCall":{"id":"4","name":"write_to_file","args":{"TargetFile":"src/b.py","CodeContent":"ok"}}}' "$tmp/proj" | sh "$guard" --client antigravity)"
+[ -z "$out" ] && pass=$((pass + 1)) || { fail=$((fail + 1)); echo "FAIL antigravity write_to_file allow: $out"; }
+out="$(printf '{"hookEventName":"PreToolUse","workspacePaths":["%s"],"toolCall":{"id":"5","name":"replace_file_content","args":{"TargetFile":"src/b.py","ReplacementContent":"a \xe2\x80\x94 b"}}}' "$tmp/proj" | sh "$guard" --client antigravity)"
+case "$out" in *'"decision": "deny"'*|*'"decision":"deny"'*) pass=$((pass + 1)) ;; *) fail=$((fail + 1)); echo "FAIL antigravity replace_file_content em-dash: $out" ;; esac
+out="$(printf '{"hookEventName":"PreToolUse","workspacePaths":["%s"],"toolCall":{"id":"6","name":"multi_replace_file_content","args":{"TargetFile":"src/b.py","ReplacementChunks":[{"ReplacementContent":null},{"ReplacementContent":"a \xe2\x80\x94 b"}]}}}' "$tmp/proj" | sh "$guard" --client antigravity)"
+case "$out" in *'"decision": "deny"'*|*'"decision":"deny"'*) pass=$((pass + 1)) ;; *) fail=$((fail + 1)); echo "FAIL antigravity multi_replace_file_content em-dash: $out" ;; esac
+printf '{"hookEventName":"PreToolUse","workspacePaths":["%s"],"toolCall":{"id":"7","name":"invoke_subagent","args":{"TypeName":"code-reviewer","Role":"reviewer"}}}' "$tmp/proj" | sh "$guard" --client antigravity >/dev/null
+out="$(sh "$guard" receipt)"
+case "$out" in *"reviewer 1"*) pass=$((pass + 1)) ;; *) fail=$((fail + 1)); echo "FAIL antigravity invoke_subagent receipt: $out" ;; esac
+cfg '{}'
+sh "$guard" phase plan >/dev/null
+sh "$guard" start "agy stop check" >/dev/null
+expect "run_start clears stale plan phase" 0 '{"tool_name":"Write","tool_input":{"file_path":"src/a.go","content":"x"}}'
+out="$(printf '{"hookEventName":"Stop","workspacePaths":["%s"],"continuationActive":false,"fullyIdle":false}' "$tmp/proj" | sh "$guard" --client antigravity)"
+case "$out" in *'"decision": "continue"'*|*'"decision":"continue"'*) pass=$((pass + 1)) ;; *) fail=$((fail + 1)); echo "FAIL antigravity Stop fullyIdle=false: $out" ;; esac
+out="$(printf '{"hookEventName":"Stop","workspacePaths":["%s"],"continuationActive":true,"fullyIdle":true}' "$tmp/proj" | sh "$guard" --client antigravity)"
+[ -z "$out" ] && pass=$((pass + 1)) || { fail=$((fail + 1)); echo "FAIL antigravity Stop continuationActive=true unchanged: $out"; }
+case "$(sh "$guard" state)" in *"run=stopped"*"reason=paused"*) pass=$((pass + 1)) ;; *) fail=$((fail + 1)); echo "FAIL antigravity Stop paused: $(sh "$guard" state)" ;; esac
+sh "$guard" start continue >/dev/null
+printf '{"hookEventName":"Stop","workspacePaths":["%s"],"terminationReason":"USER_CANCELED"}' "$tmp/proj" | sh "$guard" --client antigravity >/dev/null
+case "$(sh "$guard" state)" in *"run=stopped"*"reason=user"*) pass=$((pass + 1)) ;; *) fail=$((fail + 1)); echo "FAIL antigravity USER_CANCELED: $(sh "$guard" state)" ;; esac
+sh "$guard" start continue >/dev/null
+printf '{"hookEventName":"Stop","workspacePaths":["%s"],"terminationReason":"MAX_TOKEN_BUDGET_EXCEEDED"}' "$tmp/proj" | sh "$guard" --client antigravity >/dev/null
+case "$(sh "$guard" state)" in *"run=stopped"*"reason=budget"*) pass=$((pass + 1)) ;; *) fail=$((fail + 1)); echo "FAIL antigravity MAX_TOKEN_BUDGET_EXCEEDED: $(sh "$guard" state)" ;; esac
+sh "$guard" start continue >/dev/null
+printf '{"hookEventName":"Stop","workspacePaths":["%s"],"terminationReason":"ERROR","error":"boom"}' "$tmp/proj" | sh "$guard" --client antigravity >/dev/null
+case "$(sh "$guard" state)" in *"run=stopped"*"reason=error"*) pass=$((pass + 1)) ;; *) fail=$((fail + 1)); echo "FAIL antigravity ERROR: $(sh "$guard" state)" ;; esac
+rm -f "$tmp/proj/.dotagent/runs.jsonl"
+
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

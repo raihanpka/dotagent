@@ -50,3 +50,32 @@ test('the root Codex hook file runs the guard with --client codex, on the tools 
   assert.ok(hooks.hooks.PreToolUse[0].matcher.split('|').includes('apply_patch'), 'PreToolUse does not match apply_patch')
   assert.ok(hooks.hooks.PreToolUse[0].matcher.split('|').includes('spawn_agent'), 'PreToolUse does not match spawn_agent')
 })
+
+test('the Antigravity plugin manifest and hooks use Antigravity schema and --client antigravity', () => {
+  const manifest = JSON.parse(read('.antigravity-plugin/plugin.json'))
+  const claude = JSON.parse(read('plugin/.claude-plugin/plugin.json'))
+  assert.equal(manifest.name, 'dotagent')
+  assert.equal(manifest.version, claude.version)
+  for (const [path, prefix] of [['hooks.json', './plugin/hooks/run.sh'], ['plugin/templates/.agents/hooks.json', '.dotagent/run.sh']]) {
+    const hooks = JSON.parse(read(path))
+    const guard = hooks['dotagent-guard']
+    assert.ok(guard, `${path} has no dotagent-guard`)
+    assert.ok(guard.SessionStart[0].command.includes(prefix) && guard.SessionStart[0].command.includes('--client antigravity'), `${path} SessionStart misses --client antigravity`)
+    assert.ok(guard.Stop[0].command.includes(prefix) && guard.Stop[0].command.includes('--client antigravity'), `${path} Stop misses --client antigravity`)
+    const matcher = guard.PreToolUse[0].matcher.split('|')
+    for (const tool of ['run_command', 'write_file', 'edit_file', 'invoke_subagent', 'swarm']) {
+      assert.ok(matcher.includes(tool), `${path} PreToolUse misses ${tool}`)
+    }
+  }
+  const agySkill = read('skills/dotagent/SKILL.md')
+  assert.match(agySkill, /^name: dotagent$/m)
+  assert.ok(!agySkill.includes('CLAUDE_SKILL_DIR'), 'skills/dotagent/SKILL.md should not use CLAUDE_SKILL_DIR')
+  for (const ref of ['loop.md', 'verify.md', 'plan.md', 'merge.md', 'fanout.md', 'production.md']) {
+    assert.ok(agySkill.includes(`references/${ref}`), `skills/dotagent/SKILL.md misses references/${ref}`)
+    assert.equal(read(`skills/dotagent/references/${ref}`), read(`skills/dotagent-ship/references/${ref}`))
+  }
+  const agyReviewer = read('agents/reviewer.md')
+  assert.match(agyReviewer, /^name: reviewer$/m)
+  assert.match(agyReviewer, /^subagent: true$/m)
+  assert.match(agyReviewer, /^mainAgent: false$/m)
+})

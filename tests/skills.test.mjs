@@ -166,16 +166,17 @@ test('the review command posts only what the user chooses and never merges or pu
   assert.ok(review.includes('Blast radius'), 'the review does not check the blast radius')
 })
 
-test('setup asks which agent runs dotagent and branches on the five answers', () => {
+test('setup asks which agent runs dotagent and branches on the six answers', () => {
   const setup = readFileSync(new URL('../plugin/SETUP.md', import.meta.url), 'utf8')
-  for (const value of ['claude', 'codex', 'commandcode', 'both', 'other']) assert.ok(setup.includes(`\`${value}\``), `SETUP.md does not offer ${value}`)
+  for (const value of ['claude', 'codex', 'commandcode', 'antigravity', 'both', 'other']) assert.ok(setup.includes(`\`${value}\``), `SETUP.md does not offer ${value}`)
   assert.ok(setup.includes('set agents'), 'SETUP.md does not save agents')
   assert.ok(setup.includes('.codex/agents/reviewer.toml'), 'SETUP.md does not write the Codex reviewer')
+  assert.ok(setup.includes('.agents/hooks.json'), 'SETUP.md does not write the Antigravity hooks')
   assert.ok(setup.includes('/hooks'), 'SETUP.md does not ask the user to trust the Codex hooks')
   assert.ok(!/Claude Code only, so skip step 2/.test(setup), 'SETUP.md still says the plugin is Claude Code only')
 })
 
 test('the setup skill names the agent choice in its description', () => {
   const setup = readFileSync(new URL('../plugin/skills/setup/SKILL.md', import.meta.url), 'utf8')
-  assert.match(setup, /Claude Code, Codex, Command Code, both, or another/)
+  assert.match(setup, /Claude Code, Codex, Command Code, Antigravity, both, or another/)
 })
