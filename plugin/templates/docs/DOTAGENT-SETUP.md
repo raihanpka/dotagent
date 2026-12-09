@@ -7,7 +7,7 @@ You tick Reviewed once you have read it.
 
 | Setting | Value | Why |
 |---|---|---|
-| agent | {{claude, codex, commandcode, both, or other}} | {{the agent that runs dotagent here}} |
+| agent | {{claude, codex, commandcode, antigravity, both, or other}} | {{the agent that runs dotagent here}} |
 | workflow | {{auto or local}} | {{reason}} |
 | em dash and emoji | {{block (default) or allow}} | {{reason}} |
 | companion skills | {{plan, build, style skills, or none}} | {{reason}} |
@@ -25,6 +25,7 @@ You tick Reviewed once you have read it.
 | `AGENTS.md` | `templates/AGENTS.md` | [ ] | [ ] |
 | `CLAUDE.md` | `templates/CLAUDE.md` | [ ] | [ ] |
 | `.agents/skills/dotagent-ship/` | `templates/.agents/skills/dotagent-ship/` (with `references/`) | [ ] | [ ] |
+| `.agents/hooks.json` | `templates/.agents/hooks.json` | [ ] | [ ] |
 | `.codex/agents/reviewer.toml` | `templates/.codex/agents/reviewer.toml` | [ ] | [ ] |
 | `.codex/hooks.json` | `templates/.codex/hooks.json` | [ ] | [ ] |
 | `.commandcode/settings.json` | `templates/.commandcode/settings.json` | [ ] | [ ] |

@@ -12,7 +12,7 @@ state. The task can carry pasted requirements.
 - A run is a loop, not a line: **goal -> plan -> one unit -> verify -> prove -> review -> ship -> next unit -> finish**. A failed check
   goes back to the unit. Two tries on one hypothesis, then a pivot.
 - A stop is a feature: every stop names one reason, writes it down, and ends with a `next:` line. Never retry the same unit silently.
-`SKILL` is `${CLAUDE_SKILL_DIR}`. `RUN` is `$SKILL/../../hooks/run.sh`. If an agent does not expand the token, use the portable skill.
+`SKILL` is `${CLAUDE_SKILL_DIR}`. `RUN` is `$SKILL/../../hooks/run.sh` (if unexpanded, use `run_sh=` from `[dotagent]`, `.dotagent/run.sh`, or the plugin's `hooks/run.sh`).
 
 - Read a reference only when you reach that step, so a small task never loads the rest:
   - `$SKILL/references/loop.md` before the first unit: the loop, the stop table, the context budget, how to decide.
@@ -34,16 +34,11 @@ A `[dotagent] first run` line means no config yet:
    `AGENTS.md`, CI, or PR template.
 3. Save the answer: `sh "$RUN" set setup minimal` for going on. Then do the task.
 
-A task with clear requirements runs to the end. Decide reversible points yourself: pick the option you would defend, write `question: choice,
-because reason` under `## decisions` in `docs/TODO.md`, and report it. Ask only when the answer lives with the user alone, the action cannot
-be undone, or the requirement contradicts itself or the repo. A wrong requirement: say in two lines what is wrong and where, build the best
-version, and ask once in the final report. A stop is not a question: stop only when the next unit cannot start. `loop.md` has the line.
+A clear task runs to the end. Never guess unstated requirements, paths, or behavior: inspect the code first. For a small one-sentence diff, skip the interview and TODO: verify targets, edit, run the check and proof, and commit. When ambiguous or multi-unit, resolve codebase facts first, then interview one open branch at a time (recommended option + reason) until `goal:`, `finish:`, and `prove:` are concrete. Decide reversible details yourself (`question: choice, because reason` under `## decisions`), and report them. For a wrong requirement, state what is wrong in two lines, build the best version, and ask once at the end. Stop only when the next unit cannot start (`loop.md`).
 
 ## Questions
 
-Ask with AskUserQuestion, recommended option first. If it is missing, load it with ToolSearch and retry once. Still missing: ask in plain
-text, numbered, recommended first, one reason each, then wait. Headless: take the recommended option, say so, go on. Save each answer that
-can come back with `sh "$RUN" set`.
+Ask with AskUserQuestion (recommended first); if missing, load with ToolSearch once, else ask numbered in plain text and wait. Headless: pick recommended, say so, continue. Save reusable answers with `sh "$RUN" set`. Report with evidence before confidence: re-run checks after the final edit and cite the exact commit, `path:line`, or command output.
 
 ## Delegating
 
@@ -96,20 +91,14 @@ reads wide. Git, `gh`, and CI are plain commands. Do not hand a subtask to anoth
 
 ## Build
 
-- A one sentence diff: no plan. Change, run the scoped check and the proof, commit, then open the PR (read `merge.md`). A behavior change
-  runs its `prove:` before the PR; a green gate alone is not proof. `verify.md` has the ladder, the feature map, and formal verification.
-- Names say what changed, never a plan label like `milestone-1`, `task-2`, or `wip`, and never `(#N)`. A hook refuses the wrong ones.
-- Otherwise read `plan.md` first, write the plan, then build each subtask yourself, in order: write a failing test first when it adds
-  behavior, make the simplest change that passes, format, then run the subtask's `Verify:`.
-- Commit one line, stage only its files, tick it in the TODO. Revise the plan first and say what changed. A file outside `files:` needs its
-  path and a reason.
-- A bug report is a task: reproduce it from the log or the failing test, then fix the root cause, not the symptom. `verify.md` says how.
-- After a correction from the user, add one line to `docs/LESSONS.md` (the pattern, then the rule). Never stage it, like `docs/TODO.md`.
-- Never write a new markdown file, a summary doc, or a planning note the task did not ask for. `docs/TODO.md` is the only scratch.
-  A comment explains why, never what the next line does.
-- When the subtasks are done run `sh "$RUN" gate check`. On `stale` run `sh "$RUN" gate run <the gate command from AGENTS.md>`,
-  which records the commit when it exits 0. Then spawn `reviewer` with the brief from Delegating. Fix the gaps, rerun the gate if code
-  changed, then open the PR.
+- A one sentence diff: no plan. Edit, run check and proof, commit, open the PR (`merge.md`). Behavior changes require `prove:`, not just the gate (`verify.md`).
+- Names say what changed, never plan labels (`milestone-1`, `task-2`, `wip`) or `(#N)`.
+- Otherwise read `plan.md`, write the plan, then build each subtask in order: failing test first for new behavior, simplest pass, format, run `Verify:`.
+- Commit one line, stage only its files, tick TODO. Out-of-scope files need a path + reason in `files:` first.
+- Bug report: reproduce from log/test first, fix root cause, re-run repro (`verify.md`).
+- On user correction: append one rule line to `docs/LESSONS.md` (never stage it).
+- No unsolicited markdown/summary docs (`docs/TODO.md` only). Comments explain why, not what.
+- After subtasks: `sh "$RUN" gate check` (if `stale`, `sh "$RUN" gate run <gate>`). Spawn `reviewer` (Delegating brief), fix gaps, re-run gate if code changed, open PR.
 
 ## Resume
 

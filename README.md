@@ -16,7 +16,8 @@ stops with one reason you can act on. A green build is not a green feature.
 | **Claude Code** | `/plugin marketplace add raihanpka/dotagent`, then `/plugin install dotagent@dotagent` | `/dotagent:setup`, then `/dotagent:ship <task>` |
 | **Codex** | `codex plugin marketplace add raihanpka/dotagent`, install from `/plugins`, then trust its hooks in `/hooks` | follow the setup prompt below, then `$dotagent-ship <task>` |
 | **Command Code** | `cmd skills add raihanpka/dotagent -s dotagent-ship` | follow the setup prompt below, then `/dotagent-ship <task>` |
-| **Cursor, Antigravity, other** | `npx skills add raihanpka/dotagent --skill dotagent-ship -a codex -a antigravity-cli -y` | follow the setup prompt below, then `/dotagent-ship <task>` |
+| **Antigravity** | `agy plugin install https://github.com/raihanpka/dotagent` | `/dotagent setup`, then `/dotagent <task>` |
+| **Cursor, other** | `npx skills add raihanpka/dotagent --skill dotagent-ship -a codex -a antigravity-cli -y` | follow the setup prompt below, then `/dotagent-ship <task>` |
 
 `plugin/skills/*` are the Claude Code editions. Each one names `${CLAUDE_SKILL_DIR}` once to find the plugin. The portable edition is
 `skills/dotagent-ship/SKILL.md`, with no Claude-only tool or path token, for Codex, Command Code, Cursor, and other agents.
@@ -152,7 +153,7 @@ One file, `.dotagent/config.json`, per machine and ignored by git.
   restore/checkout/apply/rm that names the path
 - the guard sees the tool call. A script or tool that writes internally, a path built at runtime, or another agent without the hook is
   outside it; CI and branch protection are the backstop
-- the guard runs in Claude Code, Codex, and Command Code; other agents get the git hooks and CI
+- the guard runs in Claude Code, Codex, Command Code, and Antigravity; other agents get the git hooks and CI
 
 </details>
 
@@ -165,7 +166,11 @@ dotagent/
 │   ├── hooks/  agents/  skills/
 │   ├── SETUP.md  SETUP-REFERENCE.md
 │   └── templates/              # mirrors a repo 1:1
+├── .antigravity-plugin/        # Antigravity native manifest
+├── agents/                     # Antigravity reviewer subagent
+├── skills/dotagent/            # Antigravity unified minimalist skill
 ├── skills/dotagent-ship/       # the portable skill
+├── hooks.json                  # Antigravity hook entry
 ├── hooks/hooks.json            # the Codex hook entry
 ├── scripts/  docs/  tests/
 └── CHANGELOG.md
@@ -188,7 +193,7 @@ python3 scripts/workflow-svg.py --check
 
 - Built for my own workflow. The guard needs Python 3.8 or newer.
 - The gate record is bookkeeping the agent trusts. CI is the real check, and the proof is what the reviewer reads.
-- Cursor, Antigravity, and other agents get the portable skill, the git hooks, and CI, but not the guard hook.
+- Cursor and other agents without a native hook runner get the portable skill, the git hooks, and CI, but not the guard hook.
 - Tried on Linux and macOS. Windows not tested.
 
 **Found something?** Open an issue.

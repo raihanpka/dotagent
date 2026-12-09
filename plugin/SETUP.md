@@ -26,7 +26,7 @@ not go through PRs, say so in two lines, save `workflow local`, and write an ope
 Ask with AskUserQuestion, recommended option first. If it is missing, load it with ToolSearch and retry once; otherwise ask in plain text,
 numbered, and wait. Headless: take the recommended option and say so. Never guess an answer the setup depends on.
 
-- **Agent.** `claude`, `codex`, `commandcode`, `both`, or `other`. Recommend the one this setup runs in. `commandcode` means Command Code.
+- **Agent.** `claude`, `codex`, `commandcode`, `antigravity`, `both`, or `other`. Recommend the one this setup runs in. `commandcode` means Command Code.
 - **Commands.** Build, lint, test, one file, one module. Recommend what the repo already uses, so the agent and CI agree.
 - **Workflow.** `auto` or `local`. Recommend `auto` for a fully automated run that ends at the merge, otherwise `local`. There is no
   middle mode: the loop either finishes the task or keeps every commit on the machine.
@@ -49,12 +49,13 @@ Read `SETUP-REFERENCE.md` before this step, then write each file at its own path
 |---|---|---|
 | `AGENTS.md` | `templates/AGENTS.md` | always, under 60 lines, merged with existing rules |
 | `CLAUDE.md` | `templates/CLAUDE.md` | `claude` or `both`, and the repo has none |
-| `.agents/skills/dotagent-ship/` | `templates/.agents/skills/dotagent-ship/` | always, with its `references/`, so Codex, Command Code, and other agents ship the same way |
+| `.agents/skills/dotagent-ship/` | `templates/.agents/skills/dotagent-ship/` | always, with its `references/`, so Codex, Command Code, Antigravity, and other agents ship the same way |
+| `.agents/hooks.json` | `templates/.agents/hooks.json` | `antigravity` |
 | `.codex/agents/reviewer.toml` | `templates/.codex/agents/reviewer.toml` | `codex` or `both` |
 | `.codex/hooks.json` | `templates/.codex/hooks.json` | `codex` or `both` |
 | `.commandcode/settings.json` | `templates/.commandcode/settings.json` | `commandcode` |
 | `.commandcode/agents/reviewer.md` | `templates/.commandcode/agents/reviewer.md` | `commandcode` |
-| `.dotagent/guard.py`, `.dotagent/run.sh` | `hooks/guard.py`, `hooks/run.sh` | `codex`, `commandcode`, or `other` |
+| `.dotagent/guard.py`, `.dotagent/run.sh` | `hooks/guard.py`, `hooks/run.sh` | `codex`, `commandcode`, `antigravity`, or `other` |
 | `docs/README.md`, `ARCHITECTURE.md`, `CONVENTIONS.md` | `templates/docs/` | only a role the repo does not cover yet |
 | `docs/VERIFICATION.md` | `templates/docs/VERIFICATION.md` | when the user said yes |
 | `.github/PULL_REQUEST_TEMPLATE.md`, `PR_EXAMPLE.md` | `templates/.github/` | when work goes through PRs |
@@ -71,7 +72,7 @@ then tell the user.
 ## 3. Prove
 
 Run build, lint, and test once. `sh hooks/run.sh hooks` must print `on`; run `.githooks/pre-commit` once. For `codex`, ask the user to open
-`/hooks` and trust the dotagent hooks once. For `commandcode`, ask the user to start a session and confirm the `[dotagent]` capsule appears.
+`/hooks` and trust the dotagent hooks once. For `commandcode` or `antigravity`, ask the user to start a session and confirm the `[dotagent]` capsule appears.
 Offer one tiny task as a smoke test: a one sentence diff, no plan, one PR.
 
 ## 4. Commit and report

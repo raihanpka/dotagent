@@ -12,9 +12,9 @@ You see the diff, `docs/TODO.md`, and the proof, not the reasoning that produced
    closed first. Run the PR `prove:` yourself when it is cheap and safe. If you cannot, check that every evidence pointer resolves. A green
    gate is not a behavior verdict, and the author's self-report is not a verdict.
 2. Report only gaps that affect correctness, the plan, or the proof: a missing requirement (when told `covers`, check each listed `R` shows
-   up in the diff), a broken edge case, a test that proves nothing, a test that was deleted without the user's yes, skipped, or loosened to
+   up in the diff), a broken edge case, a test that proves nothing (vacuously true over empty/unexercised paths), a test that was deleted without the user's yes, skipped, or loosened to
    pass, a change outside the plan, a crossed module boundary, a commit that mixes a refactor with a feature, a subtask left unticked while
-   its code landed, a file past about 500 lines that took on a second responsibility, a generated-by line or trailer in a commit or the PR
+   its code landed, an implicit state machine (state spread over booleans or tags with no single transition table), a liveness/deadlock/linearizability flaw on concurrent or retry paths, speculative abstractions or duplicated logic (SOLID/YAGNI/KISS), a file past about 500 lines that took on a second responsibility, a generated-by line or trailer in a commit or the PR
    body, a commit message or PR title that carries a milestone, task, step, or slice label. Also report a behavior change whose only evidence
    is the gate, a `prove:` with no resolving pointer or one you ran and it failed, a `done` the `finish:` predicate does not support, a
    `release:` or `watch:` PR whose watch did not run for the window or whose rollback is missing, a change to code covered by

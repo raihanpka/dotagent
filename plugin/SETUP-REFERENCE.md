@@ -10,11 +10,11 @@ the CI split, and the git hooks.
 | `claude` | Claude Code | the plugin, `AGENTS.md`, `CLAUDE.md`, the docs, the config |
 | `codex` | OpenAI Codex | `AGENTS.md`, the portable skill, `.codex/agents/reviewer.toml`, `.codex/hooks.json`, `.dotagent/`, the docs, the config |
 | `commandcode` | Command Code | `AGENTS.md`, the portable skill, `.commandcode/settings.json`, `.commandcode/agents/reviewer.md`, `.dotagent/`, the docs, the config |
+| `antigravity` | Antigravity | `AGENTS.md`, the portable skill, `.agents/hooks.json`, `.dotagent/`, the docs, the config |
 | `both` | Claude Code and Codex | everything for `claude` and `codex`, with one `AGENTS.md` and one `CLAUDE.md` |
-| `other` | Cursor, Antigravity, or any agent that reads `AGENTS.md` and `.agents/skills` | `AGENTS.md`, the portable skill, `.dotagent/`, the docs, the config |
+| `other` | Cursor or any agent that reads `AGENTS.md` and `.agents/skills` | `AGENTS.md`, the portable skill, `.dotagent/`, the docs, the config |
 
-For `other`, `codex`, and `commandcode`, the plugin is not installed, so `.dotagent/guard.py` and `.dotagent/run.sh` are copied and the
-agent's own hook file runs them. Setup never writes `.claude/` for a non-Claude agent.
+For `other`, `codex`, `commandcode`, and `antigravity` without the global plugin, `.dotagent/guard.py` and `.dotagent/run.sh` are copied and the agent's own hook file runs them. Setup never writes `.claude/` for a non-Claude agent.
 
 ## Prerequisites
 
@@ -22,7 +22,7 @@ Check each with `command -v` and report what is missing with its install link. I
 
 | Tool | Why | Check |
 |---|---|---|
-| Claude Code, Codex, or Command Code | the agent and its hooks | the command the user runs |
+| Claude Code, Codex, Command Code, or Antigravity | the agent and its hooks | the command the user runs |
 | Git | branches and commits | `git --version` |
 | GitHub CLI `gh`, signed in | the PR, CI, and merge steps | `gh auth status` |
 | Python 3.8 or newer | the guard, through `run.sh`, which tries `python3`, `python`, then `py` | `python3 --version` |
@@ -100,6 +100,7 @@ Run build, lint, and test once. Check `sh hooks/run.sh hooks` prints `on`, then 
 - `codex`: ask the user to open `/hooks` in Codex and trust the dotagent hooks once. Codex does not run an untrusted hook.
 - `commandcode`: ask the user to start a session and confirm the `[dotagent]` capsule line appears. The hooks live in
   `.commandcode/settings.json` and run through `.dotagent/run.sh --client commandcode`.
+- `antigravity`: ask the user to start a session and confirm the `[dotagent]` capsule line appears (from global `agy plugin install` or workspace `.agents/hooks.json`).
 - `other`: no guard runs, so only the git hooks and CI check the work. Say so.
 
 Then offer one tiny task as a smoke test: a one sentence diff, no plan, one PR.
@@ -110,5 +111,6 @@ Then offer one tiny task as a smoke test: a one sentence diff, no plan, one PR.
 - **Codex:** `codex plugin marketplace add raihanpka/dotagent`, then install dotagent from `/plugins` and trust its hooks in `/hooks`.
 - **Command Code:** `cmd skills add raihanpka/dotagent -s dotagent-ship`, or copy `skills/dotagent-ship/` to
   `.commandcode/skills/dotagent-ship/`. Command Code also reads `.agents/skills/` directly. Run it as `/dotagent-ship <task>`.
-- **Cursor, Antigravity, other:** `npx skills add raihanpka/dotagent --skill dotagent-ship -a codex -a antigravity-cli -y`, or copy
+- **Antigravity:** `agy plugin install https://github.com/raihanpka/dotagent` (global plugin with `/dotagent`, `reviewer`, and `hooks.json`), or copy `.agents/` for repo-local setup.
+- **Cursor, other:** `npx skills add raihanpka/dotagent --skill dotagent-ship -a codex -a antigravity-cli -y`, or copy
   `.agents/skills/dotagent-ship/` into the repo. The agent runs it as `/dotagent-ship <task>`.

@@ -25,7 +25,7 @@ is not GitHub, there is no remote, `gh` is missing, or work does not go through 
 
 ## 2. Ask one round
 
-- **Agent:** `codex`, `commandcode`, `both`, or `other` (Cursor, Antigravity, another). Claude Code uses the plugin and `/dotagent:setup`.
+- **Agent:** `codex`, `commandcode`, `antigravity`, `both`, or `other` (Cursor, another). Claude Code uses the plugin and `/dotagent:setup`.
 - **Commands:** the build, the lint, and one test command. Recommend what the repo already uses.
 - **Workflow:** `auto` or `local`. Recommend `auto` for a fully automated run that ends at the merge, otherwise `local`.
 - **Verification:** is there a script that drives the app and proves a feature? If not, offer `docs/VERIFICATION.md` with a feature map.
@@ -45,6 +45,7 @@ the open items in `docs/DOTAGENT-SETUP.md`. Never invent a command or a rule.
 |---|---|
 | `AGENTS.md` | `plugin/templates/AGENTS.md` |
 | `.agents/skills/dotagent-ship/` | `plugin/templates/.agents/skills/dotagent-ship/` (copy `references/` too) |
+| `.agents/hooks.json` | `plugin/templates/.agents/hooks.json` (Antigravity only) |
 | `.codex/agents/reviewer.toml` | `plugin/templates/.codex/agents/reviewer.toml` (Codex only) |
 | `.codex/hooks.json` | `plugin/templates/.codex/hooks.json` (Codex only) |
 | `.commandcode/settings.json` | `plugin/templates/.commandcode/settings.json` (Command Code only) |
@@ -78,7 +79,7 @@ or `.pre-commit-config.yaml` exists, do not change it. Add an open item instead.
 Run the repo's build, lint, and test once. Run `.githooks/pre-commit` once, it must pass. Run `sh .dotagent/run.sh hooks`, it must print `on`.
 
 - Codex: ask the user to open `/hooks` and trust the dotagent hooks once.
-- Command Code: ask the user to start a session and confirm the `[dotagent]` capsule line appears.
+- Command Code / Antigravity: ask the user to start a session and confirm the `[dotagent]` capsule line appears.
 - Other agents: no guard runs, so only the git hooks and CI check the work. Say so.
 
 Then offer one tiny task as a smoke test: a one sentence diff, no plan, one PR.

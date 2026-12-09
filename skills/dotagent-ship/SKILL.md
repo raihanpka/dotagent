@@ -34,15 +34,13 @@ A `[dotagent] first run` line means no config yet:
    `AGENTS.md`, CI, or PR template.
 3. Save the answer: `sh "$RUN" set setup minimal` for going on. Then do the task.
 
-A task with clear requirements runs to the end. Decide reversible points yourself: pick the option you would defend, write `question: choice,
-because reason` under `## decisions` in `docs/TODO.md`, and report it. Ask only when the answer lives with the user alone, the action cannot
-be undone, or the requirement contradicts itself or the repo. A wrong requirement: say in two lines what is wrong and where, build the best
-version, and ask once in the final report. A stop is not a question: stop only when the next unit cannot start. `loop.md` has the line.
+A task with clear requirements runs to the end. Never guess or invent unstated requirements, file paths, or symbol behavior: inspect the code first. For a small, unambiguous one-sentence diff, skip the interview and TODO: verify the targets, make the surgical edit, run the scoped check and proof, and commit. When a task is ambiguous or multi-unit, run a short interview before planning: resolve codebase facts yourself first, then walk each open design or acceptance branch one question at a time (recommended option first with one reason) until `goal:`, `finish:`, and `prove:` are concrete. Decide reversible implementation details yourself, write `question: choice, because reason` under `## decisions` in `docs/TODO.md`, and report it. A wrong requirement: say in two lines what is wrong and where, build the best version, and ask once in the final report. A stop is not a question: stop only when the next unit cannot start. `loop.md` has the line.
 
 ## Questions
 
-Ask with the harness's question tool, recommended option first. If it has none, ask in plain text, numbered, recommended first, one reason
-each, then wait. Headless: take the recommended option, say so, go on. Save each answer that can come back with `sh "$RUN" set`.
+Ask with the harness's question tool, recommended option first. If it has none, ask in plain text, numbered, recommended first, one reason each, then wait. Headless: take the recommended option, say so, go on. Save each answer that can come back with `sh "$RUN" set`.
+
+In every report, apply evidence before confidence: never claim a pass, fix, or state from memory or stale output; run the check after the final edit and cite the exact commit, `path:line`, or command output.
 
 ## Delegating
 

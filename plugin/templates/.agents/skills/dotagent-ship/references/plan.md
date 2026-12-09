@@ -4,7 +4,7 @@ Read this when the diff is more than one sentence. `RUN` is defined in `SKILL.md
 
 ## The plan is read only
 
-Planning never edits code. Do not enter the harness's plan mode if it would block `docs/TODO.md`. Use the plan phase instead,
+Planning never edits code. Do not enter Claude Code plan mode, it would block `docs/TODO.md`. Use the plan phase instead,
 `sh "$RUN" phase plan`, and a hook enforces it: while the phase is `plan`, only `docs/TODO.md` can be written, a shell command that writes
 files is refused, and so are `git commit`, `git push`, and `gh pr`.
 
@@ -82,13 +82,11 @@ next: one concrete action
 
 ## Design rules
 
-- Name the data shape first. Prefer a state machine or a typed model over another boolean that must stay in sync.
-- Validate at the boundary. Trust internal types and keep business logic pure.
-- Remove dead code and the old API in the same wave. Do not add a compatibility layer.
-- Take the smallest diff. If the same edit repeats, build a small script or codemod and prove it on the first unit.
-- Assert observable behavior, not internals. A test that passes when the behavior breaks proves nothing.
-- A migration converges on the target state. A retry or a partial run is recognizable and idempotent.
-- For a novel interaction, build two or three throwaway prototypes before committing.
+- **Timeless simplicity (KISS, YAGNI, Clean Code, SOLID):** one responsibility per module or function, shallow nesting, early returns, and zero speculative abstractions or unused parameters. Extract shared logic when two paths duplicate behavior (Martin Fowler refactoring), always in its own refactor subtask separate from features.
+- **Architecture & boundaries (Vertical Slice, Ports & Adapters, Event-Driven):** build thin end-to-end vertical slices before horizontal layers. Keep domain logic pure; isolate I/O, storage, and external events behind explicit interfaces or event contracts, and validate untrusted inputs at the boundary.
+- **Data shape & explicit state:** name the data shape first. Prefer an explicit state machine or typed enum with legal transitions in one place over scattered booleans (`implicit state`).
+- **Remove dead weight & preserve invariants:** remove dead code and superseded paths in the same wave without shims. Assert observable behavior, not private internals. Migrations converge idempotently from partial or retried runs.
+- **Interaction & UX behavior (when user-facing):** use **progressive disclosure** and clear **information scent** so every control signals its outcome; mask **perceived latency** with **optimistic UI** (paired with explicit rollback on failure) and **graceful degradation** when secondary dependencies fail. For motion, canvas, or tight input flows, apply **coyote time**, **hitstop**, and **impact frames** so actions feel responsive and legible rather than jarring. For a novel interaction, build two or three throwaway prototypes before committing.
 
 ## The loop over the PRs
 
