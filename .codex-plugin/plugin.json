@@ -1,6 +1,6 @@
 {
   "name": "dotagent",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "A verified agent loop: a checkable finish, a real-artifact proof, fresh review, fan-out, and a production watch, in auto or local mode. The portable ship skill for Codex, Command Code, and other agents that read .agents/skills.",
   "author": {
     "name": "Raihan Putra Kirana",

@@ -1,7 +1,23 @@
 # Changelog
 
-Versions follow [semver](https://semver.org). The version lives in `plugin/.claude-plugin/plugin.json` and, equal to it, in `.codex-plugin/plugin.json`.
+Versions follow [semver](https://semver.org). The version lives in `plugin/.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and `.antigravity-plugin/plugin.json`.
 Claude Code caches a plugin per version, so bump it on every change users should receive.
+
+## 0.8.0
+
+Upgrading: run `agy plugin install https://github.com/raihanpka/dotagent` in Antigravity, `/plugin update dotagent@dotagent` in Claude Code, or update the Codex marketplace.
+
+### Antigravity native plugin and unified `/dotagent` skill
+
+- Added native Antigravity plugin support (`.antigravity-plugin/plugin.json`, root `hooks.json`, `agents/reviewer.md`, `skills/dotagent/`, and `plugin/templates/.agents/hooks.json`).
+- Added `--client antigravity` in `plugin/hooks/guard.py` (camelCase payloads, `injectSteps` `SessionStart`, `decision: deny` on `PreToolUse`, `continuationActive` / `fullyIdle` / `terminationReason` handling on `Stop`, and `run_sh=` resolution so `Stop` instructions never depend on an unset `$RUN`).
+- Added `antigravity` as a first-class agent option in `SETUP.md`, `docs/SETUP-AGENT.md`, and `plugin/skills/setup/SKILL.md`.
+- Made `loop.sh` auto-detect `claude` or `agy` via `DOTAGENT_CLI` and fixed fallback `RUN` resolution across all `plugin/skills/` so imported skills never fail when `${CLAUDE_SKILL_DIR}` is unexpanded.
+
+### Clarify before building and verification rigor
+
+- Added Matt Pocock-style interview branching on ambiguous or multi-unit tasks while keeping clear one-sentence diffs zero-overhead.
+- Integrated Lauren Tan (`pstack`) evidence-before-confidence checks, `run_start` clearing of stale `phase=plan`, and formal/design rules in `plan.md`, `verify.md`, `review/SKILL.md`, and `reviewer` agents (SOLID, Clean Code, KISS, YAGNI, Martin Fowler refactoring, vertical slice, ports & adapters, event-driven boundaries, progressive disclosure, information scent, perceived latency, optimistic UI, graceful degradation, coyote time/hitstop/impact frame, liveness, deadlock freedom, linearizability, non-vacuous checks, and explicit state machines).
 
 ## 0.7.0
 
