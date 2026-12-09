@@ -679,7 +679,14 @@ case "$(sh "$guard" state)" in *"run=stopped"*"reason=budget"*) pass=$((pass + 1
 sh "$guard" start continue >/dev/null
 printf '{"hookEventName":"Stop","workspacePaths":["%s"],"terminationReason":"ERROR","error":"boom"}' "$tmp/proj" | sh "$guard" --client antigravity >/dev/null
 case "$(sh "$guard" state)" in *"run=stopped"*"reason=error"*) pass=$((pass + 1)) ;; *) fail=$((fail + 1)); echo "FAIL antigravity ERROR: $(sh "$guard" state)" ;; esac
-rm -f "$tmp/proj/.dotagent/runs.jsonl"
+rm -f "$tmp/proj/.dotagent/runs.jsonl" "$tmp/proj/.dotagent/runs.log"
+
+# verbose human-readable tracker log (runs.log) and Windows backslash path normalization
+sh "$guard" start "trace log check" >/dev/null
+printf '{"hookEventName":"PreToolUse","workspacePaths":["%s"],"toolCall":{"id":"8","name":"write_file","args":{"Path":"src\\\\win.py","Content":"ok"}}}' "$tmp/proj" | sh "$guard" --client antigravity >/dev/null
+[ -f "$tmp/proj/.dotagent/runs.log" ] && pass=$((pass + 1)) || { fail=$((fail + 1)); echo "FAIL runs.log not created"; }
+grep -q "START" "$tmp/proj/.dotagent/runs.log" && grep -q "write_file path=src/win.py" "$tmp/proj/.dotagent/runs.log" && pass=$((pass + 1)) || { fail=$((fail + 1)); echo "FAIL runs.log missing verbose lines"; }
+rm -f "$tmp/proj/.dotagent/runs.jsonl" "$tmp/proj/.dotagent/runs.log"
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
