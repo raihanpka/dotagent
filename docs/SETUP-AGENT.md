@@ -64,7 +64,7 @@ The portable skill is the same file as `skills/dotagent-ship/SKILL.md`, do not e
 so the same file works there without a copy step.
 
 Then append to the repo's `.gitignore`, skipping any line already there: `.dotagent`, `.claude`, `docs/DOTAGENT-SETUP.md`, `docs/TODO.md`.
-Make the hook files executable: `chmod +x .githooks/* .dotagent/run.sh`.
+Make the hook files executable on macOS/Linux (`chmod +x .githooks/* .dotagent/run.sh`; skip on Windows without `sh`, where `python`/`py -3` runs `.dotagent/guard.py` directly).
 
 Save each answer with `sh .dotagent/run.sh set <key> <value>`: `agents`, `workflow`, `setup`, `hooks`, `protected`, `commit_types`,
 `commit_scope`, `merge_method`, and `base_branch`.

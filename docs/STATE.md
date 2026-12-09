@@ -27,6 +27,7 @@ template, CI, the git hooks) stays outside it.
 | `.dotagent/run.sh` | setup, from `plugin/hooks/run.sh` | `codex`, `commandcode`, `antigravity`, `other` | The shell entry that finds Python 3.8 or newer and runs `guard.py`. |
 | `.dotagent/guard.py` | setup, from `plugin/hooks/guard.py` | `codex`, `commandcode`, `antigravity`, `other` | The hook and its CLI: `state`, `log`, `start`, `progress`, `stop`, `gate`, `phase`, and `set`. |
 | `.dotagent/runs.jsonl` | the guard at runtime | first `state`, `start`, `progress`, `stop`, `gate`, `phase`, or subagent spawn | The append-only machine log. |
+| `.dotagent/runs.log` | the guard at runtime | automatically on every hook/state event | The verbose, human-readable tracker log showing where the agent is (`SESSION`, `START`, `PHASE`, `TOOL`, `GATE`, `UNIT`, `SPAWN`, `BLOCKED`, `STOP`). |
 
 For Claude Code and global Antigravity (`agy plugin install`) the plugin already ships `run.sh` and `guard.py`, so setup writes only `config.json`; `runs.jsonl` appears on the first guard call. `.commandcode/settings.json`, `.codex/hooks.json`, and workspace `.agents/hooks.json` point at `.dotagent/run.sh` with `--client commandcode`, `--client codex`, or `--client antigravity`.
 

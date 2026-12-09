@@ -12,7 +12,7 @@ state. The task can carry pasted requirements.
 - A run is a loop, not a line: **goal -> plan -> one unit -> verify -> prove -> review -> ship -> next unit -> finish**. A failed check
   goes back to the unit. Two tries on one hypothesis, then a pivot.
 - A stop is a feature: every stop names one reason, writes it down, and ends with a `next:` line. Never retry the same unit silently.
-`SKILL` is `${CLAUDE_SKILL_DIR}`. `RUN` is `$SKILL/../../hooks/run.sh` (if unexpanded, use `run_sh=` from `[dotagent]`, `.dotagent/run.sh`, or the plugin's `hooks/run.sh`).
+`SKILL` is `${CLAUDE_SKILL_DIR}`. `RUN` is `$SKILL/../../hooks/run.sh` (if unexpanded, use `run_sh=` from `[dotagent]`, `.dotagent/run.sh`, or the plugin's `hooks/run.sh`; on Windows without `sh`, run `python`/`py -3` on `guard.py`). `.dotagent/runs.log` records verbose human-readable tracker lines automatically.
 
 - Read a reference only when you reach that step, so a small task never loads the rest:
   - `$SKILL/references/loop.md` before the first unit: the loop, the stop table, the context budget, how to decide.

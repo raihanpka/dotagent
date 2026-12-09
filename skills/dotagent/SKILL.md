@@ -7,7 +7,9 @@ argument-hint: "<task> | continue | status | setup | review | workflow"
 
 One minimalist skill for every task: small one-sentence fixes run directly without bloat; ambiguous or multi-unit work goes through a crisp interview and a verified loop.
 
-`SKILL` is the folder holding this file. Resolve `RUN` in order: `.dotagent/run.sh` in the workspace, `run_sh=` from the `[dotagent]` start line, or `$SKILL/../../plugin/hooks/run.sh`.
+`SKILL` is the folder holding this file. Resolve `RUN` in order: `.dotagent/run.sh` in the workspace, `run_sh=` from the `[dotagent]` start line, or `$SKILL/../../plugin/hooks/run.sh`. On Windows without `sh`/Git Bash, run `python`/`py -3` directly on the matching `guard.py` with the same arguments, and skip `chmod +x`.
+
+The guard automatically writes a human-readable verbose tracker log to `.dotagent/runs.log` (and machine events to `.dotagent/runs.jsonl`, both ignored by git) so you and the user can inspect exactly where the run is at any time.
 
 - Read a reference only when you reach that step (progressive disclosure):
   - `$SKILL/references/plan.md` before planning a multi-unit task (TODO layout, SOLID/Clean Code/YAGNI/KISS, vertical slice, UX feel).
