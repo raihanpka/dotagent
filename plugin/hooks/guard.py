@@ -65,16 +65,17 @@ CHOICES = {
 ANSWERS = {
     "setup": ("full", "minimal", "skipped"),  # how much setup the user chose
     "hooks": ("on", "declined"),  # the answer about git hooks
-    "agents": ("claude", "codex", "commandcode", "both", "other"),  # the AI agent the user runs dotagent with, from the setup interview
+    "agents": ("claude", "codex", "commandcode", "antigravity", "both", "other"),  # the AI agent the user runs dotagent with, from the setup interview
 }
 CONFIG = os.path.join(".dotagent", "config.json")
 _settings = None
-CLIENT = "claude"  # "codex" or "commandcode" when that hook entry runs it with --client, see hooks/hooks.json and the setup guide
+CLIENT = "claude"  # "codex", "commandcode", or "antigravity" when that hook entry runs it with --client, see hooks/hooks.json and the setup guide
 SESSION = ""  # the agent session id, when the hook event or the environment carries one
+PROJECT_DIR = ""  # set from stdin cwd/workspacePaths when the hook process cwd is the plugin directory
 
 
 def project_dir():
-    return os.environ.get("CLAUDE_PROJECT_DIR") or os.environ.get("COMMANDCODE_PROJECT_DIR") or os.getcwd()
+    return PROJECT_DIR or os.environ.get("CLAUDE_PROJECT_DIR") or os.environ.get("COMMANDCODE_PROJECT_DIR") or os.getcwd()
 
 
 def config_path(base=None):
@@ -192,8 +193,18 @@ def run_summary():
     }
 
 
+def run_sh_cmd():
+    # Return a directly runnable path to run.sh so hook instructions never rely on an unset $RUN variable.
+    local = os.path.join(project_dir(), ".dotagent", "run.sh")
+    if os.path.exists(local):
+        return ".dotagent/run.sh"
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "run.sh")
+
+
 def run_start(goal):
-    # Clear a stop and start a new run. A fresh context resumes from here, not from memory.
+    # Clear a stop and any stale plan phase, then start a new run. A fresh context resumes from here, not from memory.
+    if phase() == "plan":
+        record(phase="done")
     goal = goal.strip() or "run"
     record(run=os.urandom(4).hex(), start=goal, head=clean_head())
     print("start=" + goal)
@@ -245,19 +256,44 @@ def stop_hook(event):
     events = current_run()
     last_block = next((e for e in reversed(events) if "blocked" in e), None)
     nudges = sum(1 for e in events if "blocked" in e)
+    if nudges >= STOP_NUDGE_CAP:
+        record(stop="paused", detail="the turn reached the stop-nudge cap, `continue` resumes from docs/TODO.md",
+               head=head, left=left, same=found["same"])
+        return
+    if CLIENT == "antigravity":
+        term = event.get("terminationReason", "")
+        if term == "USER_CANCELED":
+            record(stop="user", detail="canceled by user", head=head, left=left, same=found["same"])
+            return
+        if term == "MAX_TOKEN_BUDGET_EXCEEDED":
+            record(stop="budget", detail="token budget exceeded", head=head, left=left, same=found["same"])
+            return
+        if term in ("ERROR", "TERMINAL_CUSTOM_HOOK"):
+            record(stop="error", detail=event.get("error") or term, head=head, left=left, same=found["same"])
+            return
+        if event.get("fullyIdle") is False:
+            record(blocked=True, head=head, left=left)
+            print(json.dumps({
+                "decision": "continue",
+                "reason": "dotagent: background tasks or subagents are still running. Wait for their completion before ending the turn.",
+            }))
+            return
     same_state = last_block is not None and last_block.get("head") == head and last_block.get("left") == left
-    if (event.get("stop_hook_active") and same_state) or nudges >= STOP_NUDGE_CAP:
+    stop_active = event.get("continuationActive") if CLIENT == "antigravity" else event.get("stop_hook_active")
+    if stop_active and same_state:
         record(stop="paused", detail="the turn ended with no change since the last nudge, `continue` resumes from docs/TODO.md",
                head=head, left=left, same=found["same"])
         return
     record(blocked=True, head=head, left=left)
+    run_cmd = run_sh_cmd()
     if left:
-        reason = (f"dotagent: {left} PR(s) left in docs/TODO.md. Take the next unit (`sh \"$RUN\" state`). If you need the user, "
-                  "run `sh \"$RUN\" stop needs-human \"<question>\"` first, then ask.")
+        reason = (f"dotagent: {left} PR(s) left in docs/TODO.md. Take the next unit (`sh \"{run_cmd}\" state`). If you need the user, "
+                  f"run `sh \"{run_cmd}\" stop needs-human \"<question>\"` first, then ask.")
     else:
         reason = ("dotagent: every PR in docs/TODO.md is ticked. Check the `finish:` predicate against the real artifact, then "
-                  "run `sh \"$RUN\" stop done \"<evidence>\"`, or take the next unit if it fails.")
-    print(json.dumps({"decision": "block", "reason": reason}))
+                  f"run `sh \"{run_cmd}\" stop done \"<evidence>\"`, or take the next unit if it fails.")
+    decision = "continue" if CLIENT == "antigravity" else "block"
+    print(json.dumps({"decision": decision, "reason": reason}))
 
 
 def explain():
@@ -572,7 +608,9 @@ def first_run():
 
 def log_spawn(tool_input):
     # Records one subagent spawn so a run can show what really ran. Never blocks.
-    record(agent=tool_input.get("subagent_type") or "general", model=tool_input.get("model") or "")
+    agent = tool_input.get("subagent_type") or tool_input.get("Role") or tool_input.get("TypeName") or "general"
+    model = tool_input.get("model") or tool_input.get("Model") or ""
+    record(agent=agent, model=model)
 
 
 def receipt():
@@ -715,6 +753,9 @@ def cli(args):
 
 def block(reason):
     # Blocks the tool call and tells the agent what to do instead.
+    if CLIENT == "antigravity":
+        print(json.dumps({"decision": "deny", "reason": "dotagent: " + reason}))
+        sys.exit(0)
     print("dotagent: " + reason, file=sys.stderr)
     sys.exit(2)
 
@@ -932,9 +973,9 @@ def on_write(tool_input):
 
 def main():
     # Dispatches on the hook event and tool name. `--client codex` comes first when the Codex hook entry runs the guard.
-    global CLIENT, SESSION
+    global CLIENT, SESSION, PROJECT_DIR
     args = sys.argv[1:]
-    if len(args) >= 2 and args[0] == "--client" and args[1] in ("codex", "commandcode"):
+    if len(args) >= 2 and args[0] == "--client" and args[1] in ("codex", "commandcode", "antigravity"):
         CLIENT, args = args[1], args[2:]
     if args:
         return cli(args)
@@ -944,20 +985,25 @@ def main():
         event = json.load(sys.stdin)
     except json.JSONDecodeError:
         return
+    if CLIENT == "antigravity":
+        ws = event.get("workspacePaths") or []
+        PROJECT_DIR = (ws[0] if ws else "") or event.get("cwd") or ""
     SESSION = (
         event.get("session_id")
+        or event.get("conversationId")
         or os.environ.get("CLAUDE_SESSION_ID")
         or os.environ.get("COMMANDCODE_SESSION_ID")
         or ""
     )
-    if event.get("hook_event_name") == "Stop":
+    hook_event = event.get("hookEventName") or event.get("hook_event_name")
+    if hook_event == "Stop":
         return stop_hook(event)
-    if event.get("hook_event_name") == "PreCompact":
+    if hook_event == "PreCompact":
         # Compaction summarizes the transcript and can drop rules. The state is on disk, so this only records the moment.
         if current_run():
             record(compact=str(event.get("trigger") or "auto"), head=clean_head(), left=len(unfinished()))
         return
-    if event.get("hook_event_name") == "SessionStart":
+    if hook_event == "SessionStart":
         prune_runs()
         lines = [
             f"[dotagent] workflow={opt('WORKFLOW')} "
@@ -971,10 +1017,11 @@ def main():
         ]
         left = unfinished()
         found = run_summary()
+        run_cmd = run_sh_cmd()
         lines.append(
             f"[dotagent] phase={phase() or 'none'} left={len(left)} stop={found['reason'] or 'none'} "
             f"stalled={'yes' if found['stalled'] else 'no'} progress={found['progress']} same={found['same']} "
-            f"next=\"{left[0] if left else 'none'}\""
+            f"run_sh=\"{run_cmd}\" next=\"{left[0] if left else 'none'}\""
         )
         if found["run"] == "stopped":
             lines.append(
@@ -983,8 +1030,8 @@ def main():
             )
         if found["stalled"] and found["run"] == "active":
             lines.append(
-                "[dotagent] no progress: the last two units moved neither HEAD nor the unfinished count. Stop with a "
-                "reason (`sh \"$RUN\" stop no-progress`) or pick the smallest next experiment."
+                f"[dotagent] no progress: the last two units moved neither HEAD nor the unfinished count. Stop with a "
+                f"reason (`sh \"{run_cmd}\" stop no-progress`) or pick the smallest next experiment."
             )
         if is_first_run():
             lines.append(first_run())
@@ -996,14 +1043,41 @@ def main():
         if left:
             lines.append(
                 f"[dotagent] unfinished: {len(left)} PR(s) left in docs/TODO.md, first is {left[0]}. When the user says "
-                "continue, in any wording, invoke the dotagent ship skill with no new task and carry on."
+                "continue, in any wording, invoke the dotagent skill with no new task and carry on."
             )
         text = "\n".join(lines)
         if CLIENT == "commandcode":
             # Command Code reads a JSON payload on stdout, not plain lines.
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}))
+        elif CLIENT == "antigravity":
+            print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": text}}]}))
         else:
             print(text)
+        return
+    if CLIENT == "antigravity":
+        tool_call = event.get("toolCall") or {}
+        tool = tool_call.get("name")
+        tool_args = tool_call.get("args") or {}
+        if tool == "run_command":
+            on_bash(tool_args.get("CommandLine") or "")
+        elif tool == "write_file":
+            on_write({"file_path": tool_args.get("Path") or "", "content": tool_args.get("Content") or ""})
+        elif tool == "edit_file":
+            edits = tool_args.get("Edits") or []
+            new_str = (tool_args.get("Replacement") or "") or "\n".join(
+                (e.get("Replacement") or "") for e in edits if isinstance(e, dict)
+            )
+            on_write({"file_path": tool_args.get("Path") or "", "new_string": new_str})
+        elif tool == "write_to_file":
+            on_write({"file_path": tool_args.get("TargetFile") or "", "content": tool_args.get("CodeContent") or ""})
+        elif tool == "replace_file_content":
+            on_write({"file_path": tool_args.get("TargetFile") or "", "new_string": tool_args.get("ReplacementContent") or ""})
+        elif tool == "multi_replace_file_content":
+            chunks = tool_args.get("ReplacementChunks") or []
+            new_str = "\n".join((c.get("ReplacementContent") or "") for c in chunks if isinstance(c, dict))
+            on_write({"file_path": tool_args.get("TargetFile") or "", "new_string": new_str})
+        elif tool in ("invoke_subagent", "swarm"):
+            log_spawn(tool_args)
         return
     tool = event.get("tool_name")
     tool_input = event.get("tool_input") or {}

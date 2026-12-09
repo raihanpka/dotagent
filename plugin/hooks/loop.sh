@@ -9,6 +9,34 @@ here="$(dirname "$0")"
 max="${1:-10}"
 i=0
 root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+cli="${DOTAGENT_CLI:-}"
+if [ -z "$cli" ]; then
+  if command -v claude >/dev/null 2>&1; then
+    cli="claude"
+  elif command -v agy >/dev/null 2>&1; then
+    cli="agy"
+  elif [ -x "$HOME/.gemini/bin/agy" ]; then
+    cli="$HOME/.gemini/bin/agy"
+  else
+    cli="claude"
+  fi
+fi
+
+run_prompt() {
+  case "$(basename "$cli")" in
+    agy)
+      # shellcheck disable=SC2086
+      "$cli" -p ${DOTAGENT_FLAGS:-${CLAUDE_FLAGS:-}} "$1"
+      ;;
+    *)
+      # shellcheck disable=SC2086
+      "$cli" -p ${CLAUDE_FLAGS:-} "$1"
+      ;;
+  esac
+}
+
+skill_cmd="/dotagent:ship"
+[ "$(basename "$cli")" = "agy" ] && skill_cmd="/dotagent"
 
 head_now() {
   git -C "$root" rev-parse HEAD 2>/dev/null || echo none
@@ -17,8 +45,7 @@ head_now() {
 mode="$(CLAUDE_PROJECT_DIR="$root" sh "$here/run.sh" show | tr ' ' '\n' | sed -n 's/^workflow=//p' | head -1)"
 if [ "$mode" = "local" ]; then
   echo "dotagent: workflow is local: one process for the whole TODO, no push"
-  # shellcheck disable=SC2086
-  claude -p ${CLAUDE_FLAGS:-} "/dotagent:ship continue. Finish the local TODO, then stop." || exit 1
+  run_prompt "$skill_cmd continue. Finish the local TODO, then stop." || exit 1
   left="$(CLAUDE_PROJECT_DIR="$root" sh "$here/run.sh" status)"
   if [ "$left" != 0 ]; then
     echo "dotagent: local run stopped with $left PR(s) left; read docs/TODO.md ## stopped"
@@ -51,8 +78,7 @@ while [ "$i" -lt "$max" ]; do
     exit 0
   fi
   head_before="$(head_now)"
-  # shellcheck disable=SC2086
-  claude -p ${CLAUDE_FLAGS:-} "/dotagent:ship continue. Ship exactly one PR, then stop." || exit 1
+  run_prompt "$skill_cmd continue. Ship exactly one PR, then stop." || exit 1
   left_after="$(CLAUDE_PROJECT_DIR="$root" sh "$here/run.sh" status)"
   head_after="$(head_now)"
   if [ "$left_after" -ge "$left_before" ] && [ "$head_after" = "$head_before" ]; then

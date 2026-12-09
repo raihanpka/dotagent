@@ -1,0 +1,27 @@
+{
+  "dotagent-guard": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "sh \"$(git rev-parse --show-toplevel)/.dotagent/run.sh\" --client antigravity"
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "sh \"$(git rev-parse --show-toplevel)/.dotagent/run.sh\" --client antigravity"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|invoke_subagent|swarm",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$(git rev-parse --show-toplevel)/.dotagent/run.sh\" --client antigravity"
+          }
+        ]
+      }
+    ]
+  }
+}
